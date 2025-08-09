@@ -1,0 +1,27 @@
+- name: Seteaza variabile de mediu si ruleaza Postgres
+  hosts: all
+  become: true
+  vars_files:
+    - secrets.yml
+
+  tasks:
+    - name: Adauga variabilele în /etc/environment 
+      lineinfile:
+        path: /etc/environment
+        line: "{{ item.key }}={{ item.value }}"
+        create: yes
+        state: present
+      loop: "{{ lookup('dict', vars) }}"
+      when: item.key is match('^POSTGRES_')
+
+    - name: Ruleaza container Postgres cu variabilele setate
+      community.docker.docker_container:
+        name: postgres
+        image: postgres:latest
+        state: started
+        env:
+          POSTGRES_USER: "{{ POSTGRES_USER }}"
+          POSTGRES_PASSWORD: "{{ POSTGRES_PASSWORD }}"
+          POSTGRES_DB: "{{ POSTGRES_DB }}"
+        ports:
+          - "5432:5432"

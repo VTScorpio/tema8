@@ -1,0 +1,25 @@
+- name: Linie nou cu host /etc/hosts si ping
+  hosts: valid_host
+  become: yes
+  vars:
+    new_ip: "192.168.1.200"
+    new_hostname: "crysis"
+
+  tasks:
+    - name: Task de linie noua cu variabile in fisierul /etc/hosts
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        line: "{{ new_ip }} {{ new_hostname }}"
+        state: present
+      notify: ping_new_host
+
+  handlers:
+    - name: Efectuam ping de pe remote pe hostul inserat
+      ansible.builtin.shell: "ping -c 3 {{ new_hostname }}"
+      register: ping_result
+      changed_when: false
+      listen: ping_new_host
+
+    - name: Rezultatul comenzii ping
+      ansible.builtin.debug:
+        var: ping_result.stdout_lines

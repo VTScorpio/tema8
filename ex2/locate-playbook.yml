@@ -1,0 +1,23 @@
+- name: Verificam fisierele pe hostul remote
+  hosts: valid_host
+  become: yes
+  vars_files:
+    - locate-files.yml
+
+  tasks:
+    - name: Verificam daca plocate este instalat
+      ansible.builtin.package:
+        name: plocate
+        state: present
+
+    - name: Actualizam baza de date plocate 
+      ansible.builtin.command: updatedb
+
+    - name: Localizam fisierele si prezentam calea absoluta
+      ansible.builtin.shell: "locate {{ item }}"
+      register: locate_output
+      loop: "{{ files_to_find }}"
+
+    - name: Prezentam fisierele
+      ansible.builtin.debug:
+        var: locate_output.results

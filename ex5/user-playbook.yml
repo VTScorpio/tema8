@@ -1,0 +1,81 @@
+#  Generare cheie pe control node
+- name: Generare cheia pe control node
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars:
+    key_path: "{{ lookup('env','HOME') }}/ssh-keys-ex5/ansibletest_key"
+    pub_key_path: "{{ key_path }}.pub"
+
+  tasks:
+    - name: Creeaza directorul pentru chei daca nu exista
+      file:
+        path: "{{ lookup('env','HOME') }}/ssh-keys-ex5"
+        state: directory
+        mode: '0700'
+
+    - name: Genereaza cheia DOAR daca nu exista
+      command: ssh-keygen -t ed25519 -f "{{ key_path }}" -C "ansibletest@remote" -N ""
+      args:
+        creates: "{{ key_path }}"
+
+    - name: incarca cheia publica
+      slurp:
+        src: "{{ pub_key_path }}"
+      register: public_key_data
+
+    - name: Seteaza cheia publica ca variabila globala
+      set_fact:
+        ssh_public_key: "{{ public_key_data.content | b64decode }}"
+
+#  Creeaza user pe remote
+- name: Creeaza user remote si seteaza cheia SSH
+  hosts: valid_host
+  become: true
+  vars_files:
+    - secret-vars.yml
+
+  tasks:
+    - name: Asigura pachetele de baza pentru administrarea utilizatorilor
+      package:
+        name:
+          - sudo
+          - openssh-server
+        state: present
+
+    - name: Genereaza hash pentru parola direct pe remote
+      command: "openssl passwd -6 {{ password }}"
+      register: password_hash
+
+    - name: Creeaza utilizatorul
+      user:
+        name: "{{ username }}"
+        password: "{{ password_hash.stdout }}"
+        shell: /bin/bash
+        groups: sudo
+        append: yes
+
+    - name: Creeaza folderul .ssh in home-ul utilizatorului
+      file:
+        path: "/home/{{ username }}/.ssh"
+        state: directory
+        mode: '0700'
+        owner: "{{ username }}"
+        group: "{{ username }}"
+
+    - name: Adauga cheia publica
+      authorized_key:
+        user: "{{ username }}"
+        key: "{{ hostvars['localhost']['ssh_public_key'] }}"
+        state: present
+
+    - name: Verifica grupurile utilizatorului
+      command: id {{ username }}
+      register: result
+
+    - name: Afiseaza cheia publica si grupurile
+      debug:
+        msg:
+          - "Cheia publica pentru {{ username }} este: {{ hostvars['localhost']['ssh_public_key'] }}"
+          - "Grupuri: {{ result.stdout }}"

@@ -1,0 +1,3 @@
+files_to_find:
+  - "/etc/passwd"
+  - "/bin/bash"

@@ -1,0 +1,5 @@
+- name: Setup Minikube
+  hosts: all
+  become: yes
+  roles:
+    - kameshsampath.minikube
